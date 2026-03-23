@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Applications - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h1 class="page-title">Applications</h1>
+        <p class="page-subtitle">Track your job applications</p>
+    </div>
+    <a href="/jobs" class="btn btn-primary">+ New Application</a>
+</div>
+
+<div class="card">
+    {% if applications %}
+    <table>
+        <thead>
+            <tr>
+                <th>Position</th>
+                <th>Company</th>
+                <th>Status</th>
+                <th>Applied</th>
+                <th>Days</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for app in applications %}
+            <tr class="clickable-row" onclick="window.location='/application/{{ app.id }}'">
+                <td><strong>{{ app.job.title }}</strong></td>
+                <td>{{ app.job.company }}</td>
+                <td><span class="badge badge-{{ app.status.value }}">{{ app.status.value|title }}</span></td>
+                <td class="text-muted">
+                    {% if app.applied_at %}
+                        {{ app.applied_at.strftime('%b %d, %Y') }}
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td class="text-muted">{{ app.days_since_applied() }}</td>
+                <td>
+                    <a href="/application/{{ app.id }}" class="btn btn-sm btn-secondary">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No applications yet</p>
+        <a href="/jobs" class="btn btn-primary mt-2">Find Jobs</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

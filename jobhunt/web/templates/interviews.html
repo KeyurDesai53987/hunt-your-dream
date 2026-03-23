@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Interviews - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h1 class="page-title">Interviews</h1>
+        <p class="page-subtitle">Track and prepare for interviews</p>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Upcoming Interviews</h3>
+    </div>
+    {% if upcoming_interviews %}
+    <table>
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Company</th>
+                <th>Position</th>
+                <th>Date/Time</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for interview in upcoming_interviews %}
+            {% set app = None %}
+            {% for a in upcoming_interviews %}
+                {% if a.application_id == interview.application_id %}
+                    {% set app = a %}
+                {% endif %}
+            {% endfor %}
+            <tr>
+                <td><span class="badge badge-scheduled">{{ interview.interview_type.value.replace('_', ' ')|title }}</span></td>
+                <td>-</td>
+                <td>-</td>
+                <td>{{ interview.scheduled_at.strftime('%b %d, %I:%M %p') }}</td>
+                <td>
+                    <a href="/interview/{{ interview.id }}" class="btn btn-sm btn-primary">Prep</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No upcoming interviews</p>
+    </div>
+    {% endif %}
+</div>
+
+{% if all_interviews %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Past Interviews</h3>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Rating</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for interview in all_interviews[:10] %}
+            <tr>
+                <td>{{ interview.interview_type.value.replace('_', ' ')|title }}</td>
+                <td>{{ interview.scheduled_at.strftime('%b %d, %Y') }}</td>
+                <td><span class="badge badge-{{ interview.status.value }}">{{ interview.status.value }}</span></td>
+                <td>
+                    {% for i in range(interview.rating) %}⭐{% endfor %}
+                </td>
+                <td>
+                    <a href="/interview/{{ interview.id }}" class="btn btn-sm btn-secondary">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

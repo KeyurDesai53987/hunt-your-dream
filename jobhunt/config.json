@@ -1,0 +1,11 @@
+{
+  "linkedin": {
+    "email": "",
+    "password": "",
+    "cookies_file": ""
+  },
+  "search": {
+    "default_location": "Remote",
+    "default_limit": 15
+  }
+}

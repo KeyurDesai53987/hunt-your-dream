@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ email.subject }} - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <a href="/emails" class="btn btn-secondary btn-sm mb-2">← Back</a>
+        <h1 class="page-title">{{ email.subject }}</h1>
+        <p class="page-subtitle">To: {{ email.recipient_email }}</p>
+    </div>
+    <span class="badge badge-{{ email.status.value }}">{{ email.status.value|title }}</span>
+</div>
+
+<div class="card">
+    <div class="detail-grid">
+        <div class="detail-item">
+            <div class="detail-label">Type</div>
+            <div class="detail-value">{{ email.email_type.value.replace('_', ' ')|title }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Recipient</div>
+            <div class="detail-value">{{ email.recipient_email }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Created</div>
+            <div class="detail-value">{{ email.created_at.strftime('%b %d, %Y') }}</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Sent</div>
+            <div class="detail-value">
+                {% if email.sent_at %}
+                    {{ email.sent_at.strftime('%b %d, %Y') }}
+                {% else %}
+                    Not sent
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Email Body</h3>
+        <button onclick="copyEmail()" class="btn btn-sm btn-secondary">Copy</button>
+    </div>
+    <div id="emailBody" style="white-space: pre-wrap; line-height: 1.8;">{{ email.body }}</div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Edit & Send</h3>
+    </div>
+    <textarea id="editBody" class="form-textarea" rows="10">{{ email.body }}</textarea>
+    <div class="mt-2">
+        <button onclick="saveEmail()" class="btn btn-primary">Save Changes</button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function copyEmail() {
+    await navigator.clipboard.writeText(document.getElementById('emailBody').textContent);
+    alert('Copied to clipboard!');
+}
+
+async function saveEmail() {
+    const body = document.getElementById('editBody').value;
+    alert('Save functionality coming soon!');
+}
+</script>
+{% endblock %}

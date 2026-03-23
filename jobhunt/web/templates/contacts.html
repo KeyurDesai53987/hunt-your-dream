@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Contacts - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h1 class="page-title">Contacts</h1>
+        <p class="page-subtitle">Your professional network</p>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('contactModal')">+ Add Contact</button>
+</div>
+
+<div class="card">
+    {% if contacts %}
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Title</th>
+                <th>Company</th>
+                <th>Email</th>
+                <th>LinkedIn</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for contact in contacts %}
+            <tr>
+                <td><strong>{{ contact.name }}</strong></td>
+                <td>{{ contact.title or '-' }}</td>
+                <td>{{ contact.company or '-' }}</td>
+                <td>{{ contact.email or '-' }}</td>
+                <td>
+                    {% if contact.linkedin_url %}
+                        <a href="{{ contact.linkedin_url }}" target="_blank" class="btn btn-sm btn-secondary">Profile</a>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No contacts yet</p>
+        <p class="text-sm text-muted">Add hiring managers, recruiters, and network connections</p>
+        <button class="btn btn-primary mt-2" onclick="openModal('contactModal')">Add First Contact</button>
+    </div>
+    {% endif %}
+</div>
+
+<div class="modal" id="contactModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Add Contact</h3>
+            <button class="modal-close" onclick="closeModal('contactModal')">&times;</button>
+        </div>
+        <form id="contactForm">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label class="form-label">Name</label>
+                    <input type="text" class="form-input" name="name" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-input" name="email">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label class="form-label">Title</label>
+                    <input type="text" class="form-input" name="title" placeholder="Software Engineer">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" class="form-input" name="company">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">LinkedIn URL</label>
+                <input type="url" class="form-input" name="linkedin_url" placeholder="https://linkedin.com/in/...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Notes</label>
+                <textarea class="form-textarea" name="notes" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">How did you meet?</label>
+                <input type="text" class="form-input" name="source" placeholder="LinkedIn, Referral, Event...">
+            </div>
+            <div class="flex-between mt-3">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('contactModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add Contact</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openModal(id) {
+    document.getElementById(id).classList.add('active');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+
+document.getElementById('contactForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData);
+    
+    fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            closeModal('contactModal');
+            location.reload();
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Resume Parser - Job Hunt{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <span class="logo-text">Job Hunt</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/" class="{% if request.endpoint == 'index' %}active{% endif %}">Dashboard</a></li>
+            <li><a href="/jobs" class="{% if request.endpoint == 'jobs' %}active{% endif %}">Jobs</a></li>
+            <li><a href="/applications" class="{% if request.endpoint == 'applications' %}active{% endif %}">Applications</a></li>
+            <li><a href="/interviews" class="{% if request.endpoint == 'interviews' %}active{% endif %}">Interviews</a></li>
+            <li><a href="/emails" class="{% if request.endpoint == 'emails' %}active{% endif %}">Emails</a></li>
+            <li><a href="/contacts" class="{% if request.endpoint == 'contacts' %}active{% endif %}">Contacts</a></li>
+            <li><a href="/calendar" class="{% if request.endpoint == 'calendar' %}active{% endif %}">Calendar</a></li>
+            <li><a href="/resume" class="active">Resume</a></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        <div class="app">
+            <header class="header">
+                <h1>Resume Parser</h1>
+                <p>Upload your resume and we'll extract the details</p>
+            </header>
+
+        <div class="upload-zone" id="uploadZone">
+            <input type="file" class="upload-input" id="fileInput" accept=".pdf">
+            <h3>Drop your resume here</h3>
+            <p>or click to browse • PDF files</p>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p id="loadingText">Analyzing resume...</p>
+        </div>
+
+        <div class="result-card" id="resultCard">
+            <div class="result-header">
+                <h2>Extracted Information</h2>
+                <div class="btn-group">
+                    <button class="btn" id="toggleRawBtn" onclick="toggleRaw()">Raw Text</button>
+                    <button class="btn btn-primary" onclick="saveResume()">Save</button>
+                </div>
+            </div>
+            <div class="result-body" id="resultBody">
+                <!-- Filled by JS -->
+            </div>
+        </div>
+
+        <div class="raw-text" id="rawText"></div>
+
+        <div class="manual-section">
+            <div class="section-header">
+                <h2>Manual Entry</h2>
+            </div>
+            <div id="manualForm">
+                <div class="field-group">
+                    <div class="field-label">Full Name</div>
+                    <input type="text" class="field-input" id="m-name" placeholder="John Doe">
+                </div>
+                <div class="field-row">
+                    <div class="field-group">
+                        <div class="field-label">Email</div>
+                        <input type="email" class="field-input" id="m-email" placeholder="john@email.com">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">Phone</div>
+                        <input type="tel" class="field-input" id="m-phone" placeholder="+1 234 567 8900">
+                    </div>
+                </div>
+                <div class="field-group">
+                    <div class="field-label">Location</div>
+                    <input type="text" class="field-input" id="m-location" placeholder="San Francisco, CA">
+                </div>
+                <div class="field-row">
+                    <div class="field-group">
+                        <div class="field-label">LinkedIn</div>
+                        <input type="url" class="field-input" id="m-linkedin" placeholder="linkedin.com/in/johndoe">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">GitHub</div>
+                        <input type="url" class="field-input" id="m-github" placeholder="github.com/johndoe">
+                    </div>
+                </div>
+                <div class="field-group">
+                    <div class="field-label">Skills (comma separated)</div>
+                    <input type="text" class="field-input" id="m-skills" placeholder="Python, JavaScript, React, SQL">
+                </div>
+                <div class="field-group">
+                    <div class="field-label">Summary</div>
+                    <textarea class="field-input" id="m-summary" rows="3" placeholder="Brief professional summary..."></textarea>
+                </div>
+                <button class="btn btn-primary" onclick="saveManual()" style="width: 100%; padding: 14px;">Save Resume</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const uploadZone = document.getElementById('uploadZone');
+        const fileInput = document.getElementById('fileInput');
+        const loading = document.getElementById('loading');
+        const loadingText = document.getElementById('loadingText');
+        const resultCard = document.getElementById('resultCard');
+        const resultBody = document.getElementById('resultBody');
+        const rawText = document.getElementById('rawText');
+
+        let parsedData = null;
+        let showRaw = false;
+
+        uploadZone.addEventListener('click', () => fileInput.click());
+        
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragging');
+        });
+        
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragging');
+        });
+        
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragging');
+            if (e.dataTransfer.files[0]) {
+                uploadZone.style.display = 'none';
+                loading.classList.add('show');
+                uploadFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) {
+                uploadZone.style.display = 'none';
+                loading.classList.add('show');
+                uploadFile(e.target.files[0]);
+            }
+        });
+
+        async function uploadFile(file) {
+            loadingText.textContent = 'Extracting text...';
+            
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                loadingText.textContent = 'Analyzing with AI...';
+                const res = await fetch('/api/resume/parse', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await res.json();
+                
+                if (data.success) {
+                    parsedData = data.resume;
+                    rawText.textContent = data.raw_text || '';
+                    renderResult(data.resume);
+                    resultCard.classList.add('show');
+                } else {
+                    alert('Error: ' + data.error);
+                    uploadZone.style.display = 'block';
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+                uploadZone.style.display = 'block';
+            }
+            
+            loading.classList.remove('show');
+        }
+
+        function renderResult(data) {
+            resultBody.innerHTML = `
+                <div class="field-row">
+                    <div class="field-group">
+                        <div class="field-label">Name</div>
+                        <input type="text" class="field-input" id="r-name" value="${escape(data.name || '')}">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">Email</div>
+                        <input type="email" class="field-input" id="r-email" value="${escape(data.email || '')}">
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field-group">
+                        <div class="field-label">Phone</div>
+                        <input type="tel" class="field-input" id="r-phone" value="${escape(data.phone || '')}">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">Location</div>
+                        <input type="text" class="field-input" id="r-location" value="${escape(data.location || '')}">
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div class="field-group">
+                        <div class="field-label">LinkedIn</div>
+                        <input type="url" class="field-input" id="r-linkedin" value="${escape(data.linkedin_url || '')}">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">GitHub</div>
+                        <input type="url" class="field-input" id="r-github" value="${escape(data.github_url || '')}">
+                    </div>
+                </div>
+                ${data.skills && data.skills.length > 0 ? `
+                <div class="section">
+                    <div class="section-title">Skills</div>
+                    <div class="skills-grid">
+                        ${data.skills.map(s => `<span class="skill-tag">${escape(s)}</span>`).join('')}
+                    </div>
+                </div>
+                ` : ''}
+                ${data.experience && data.experience.length > 0 ? `
+                <div class="section">
+                    <div class="section-title">Experience</div>
+                    ${data.experience.map(exp => `
+                        <div class="item">
+                            <div class="item-header">
+                                <div>
+                                    <div class="item-title">${escape(exp.title || '')}</div>
+                                    <div class="item-subtitle">${escape(exp.company || '')}</div>
+                                </div>
+                                <div class="item-date">${escape(exp.dates || '')}</div>
+                            </div>
+                            ${exp.bullets && exp.bullets.length > 0 ? `
+                            <ul class="item-bullets">
+                                ${exp.bullets.map(b => `<li>${escape(b)}</li>`).join('')}
+                            </ul>
+                            ` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+                ` : ''}
+                ${data.education && data.education.length > 0 ? `
+                <div class="section">
+                    <div class="section-title">Education</div>
+                    ${data.education.map(edu => `
+                        <div class="item">
+                            <div class="item-header">
+                                <div>
+                                    <div class="item-title">${escape(edu.degree || '')}</div>
+                                    <div class="item-subtitle">${escape(edu.school || '')}</div>
+                                </div>
+                                <div class="item-date">${escape(edu.dates || '')}</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                ` : ''}
+                ${data.summary ? `
+                <div class="section">
+                    <div class="section-title">Summary</div>
+                    <textarea class="field-input" id="r-summary" rows="3">${escape(data.summary)}</textarea>
+                </div>
+                ` : ''}
+            `;
+        }
+
+        function toggleRaw() {
+            showRaw = !showRaw;
+            rawText.classList.toggle('show', showRaw);
+            document.getElementById('toggleRawBtn').textContent = showRaw ? 'Hide Raw' : 'Raw Text';
+        }
+
+        function escape(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        async function saveResume() {
+            const data = getFormData('r-');
+            data.experience = parsedData?.experience || [];
+            data.education = parsedData?.education || [];
+            data.projects = parsedData?.projects || [];
+            data.certifications = [];
+            data.languages = [];
+
+            const res = await fetch('/api/resume/save-parsed', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (res.ok) {
+                alert('Resume saved!');
+            } else {
+                alert('Error saving');
+            }
+        }
+
+        async function saveManual() {
+            const data = getFormData('m-');
+            data.experience = [];
+            data.education = [];
+            data.projects = [];
+            data.certifications = [];
+            data.languages = [];
+
+            const res = await fetch('/api/resume/save-parsed', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            if (res.ok) {
+                alert('Resume saved!');
+            } else {
+                alert('Error saving');
+            }
+        }
+
+        function getFormData(prefix) {
+            return {
+                name: document.getElementById(prefix + 'name')?.value || '',
+                email: document.getElementById(prefix + 'email')?.value || '',
+                phone: document.getElementById(prefix + 'phone')?.value || '',
+                location: document.getElementById(prefix + 'location')?.value || '',
+                linkedin_url: document.getElementById(prefix + 'linkedin')?.value || '',
+                github_url: document.getElementById(prefix + 'github')?.value || '',
+                summary: document.getElementById(prefix + 'summary')?.value || '',
+                skills: (document.getElementById(prefix + 'skills')?.value || '').split(',').map(s => s.trim()).filter(s => s)
+            };
+        }
+    </script>
+    </main>
+</body>
+</html>

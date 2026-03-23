@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}{{ application.job.title }} - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="/applications" class="btn btn-secondary btn-sm mb-2">← Back</a>
+    <h1 class="page-title">{{ application.job.title }}</h1>
+    <p class="page-subtitle">{{ application.job.company }} • {{ application.job.location }}</p>
+    <div class="page-actions">
+        <a href="{{ application.job.url }}" target="_blank" class="btn btn-secondary">View Job</a>
+        <button class="btn btn-primary" onclick="applyToJob()">Auto-Apply</button>
+    </div>
+</div>
+
+<div class="detail-grid">
+    <div class="detail-item">
+        <div class="detail-label">Status</div>
+        <div class="detail-value">
+            <select id="statusSelect" onchange="updateStatus('{{ application.id }}', this.value)" 
+                    class="form-select" style="width: auto;">
+                {% for status in ApplicationStatus %}
+                <option value="{{ status.value }}" {% if application.status == status %}selected{% endif %}>
+                    {{ status.value|title }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Applied</div>
+        <div class="detail-value">
+            {% if application.applied_at %}
+                {{ application.applied_at.strftime('%b %d, %Y') }}
+            {% else %}
+                Not applied yet
+            {% endif %}
+        </div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Contact</div>
+        <div class="detail-value">{{ application.contact_name or '-' }}</div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Days Since Applied</div>
+        <div class="detail-value">{{ application.days_since_applied() }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Interviews ({{ interviews|length }})</h3>
+            <a href="/interviews" class="btn btn-sm btn-secondary">View All</a>
+        </div>
+        {% if interviews %}
+            {% for interview in interviews %}
+            <div class="list-item">
+                <div class="list-item-content">
+                    <div class="list-item-title">{{ interview.interview_type.value.replace('_', ' ')|title }}</div>
+                    <div class="list-item-meta">
+                        {{ interview.scheduled_at.strftime('%b %d, %I:%M %p') }}
+                        • <span class="badge badge-{{ interview.status.value }}">{{ interview.status.value }}</span>
+                    </div>
+                </div>
+                <a href="/interview/{{ interview.id }}" class="btn btn-sm btn-primary">Prep</a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <p>No interviews scheduled</p>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Emails ({{ emails|length }})</h3>
+            <button onclick="generateEmail('{{ application.id }}')" class="btn btn-sm btn-primary">+ Email</button>
+        </div>
+        {% if emails %}
+            {% for email in emails %}
+            <div class="list-item">
+                <div class="list-item-content">
+                    <div class="list-item-title">{{ email.subject }}</div>
+                    <div class="list-item-meta">
+                        {{ email.email_type.value.replace('_', ' ')|title }}
+                        • <span class="badge badge-{{ email.status.value }}">{{ email.status.value }}</span>
+                    </div>
+                </div>
+                <a href="/email/{{ email.id }}" class="btn btn-sm btn-secondary">View</a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <p>No emails yet</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Notes</h3>
+    </div>
+    <textarea id="notesTextarea" class="form-textarea" rows="4" 
+              placeholder="Add notes about this application..."
+              onblur="saveNotes('{{ application.id }}', this.value)">{{ application.notes }}</textarea>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Job Description</h3>
+    </div>
+    <p class="text-muted">{{ application.job.description[:500] }}{% if application.job.description|length > 500 %}...{% endif %}</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function updateStatus(appId, status) {
+    await fetch(`/api/application/${appId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+    });
+}
+
+async function saveNotes(appId, notes) {
+    await fetch(`/api/application/${appId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes })
+    });
+}
+
+async function generateEmail(appId) {
+    const type = prompt('Email type: (cold, followup, thankyou)');
+    if (!type) return;
+    
+    const res = await fetch('/api/email/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, app_id: appId })
+    });
+    
+    const data = await res.json();
+    if (data.success) {
+        alert('Email generated! Check the Emails page.');
+        location.reload();
+    } else {
+        alert('Error: ' + data.error);
+    }
+}
+
+async function applyToJob() {
+    const url = prompt('Enter the job application URL:');
+    if (!url) return;
+    
+    if (!confirm('This will open a browser to fill the form. Please review and submit manually. Continue?')) {
+        return;
+    }
+    
+    try {
+        const res = await fetch('/api/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: url, application_id: '{{ application.id }}' })
+        });
+        
+        const data = await res.json();
+        
+        if (data.success || data.fields_filled > 0) {
+            alert(data.message);
+        } else if (data.install) {
+            alert('Playwright not installed: ' + data.install);
+        } else {
+            alert('Error: ' + (data.error || data.message));
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+</script>
+{% endblock %}

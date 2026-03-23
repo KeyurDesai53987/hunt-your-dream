@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Interview Prep - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <a href="/interviews" class="btn btn-secondary btn-sm mb-2">← Back</a>
+    <h1 class="page-title">{{ interview.interview_type.value.replace('_', ' ')|title }} Interview</h1>
+    <p class="page-subtitle">{{ interview.scheduled_at.strftime('%A, %B %d at %I:%M %p') }}</p>
+</div>
+
+<div class="detail-grid">
+    <div class="detail-item">
+        <div class="detail-label">Status</div>
+        <div class="detail-value">
+            <select id="statusSelect" onchange="updateStatus(this.value)" class="form-select" style="width: auto;">
+                {% for status in InterviewStatus %}
+                <option value="{{ status.value }}" {% if interview.status == status %}selected{% endif %}>
+                    {{ status.value|title }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Duration</div>
+        <div class="detail-value">{{ interview.duration_minutes }} minutes</div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Interviewers</div>
+        <div class="detail-value">{{ interview.interviewer_names|join(', ') or '-' }}</div>
+    </div>
+    <div class="detail-item">
+        <div class="detail-label">Meeting Link</div>
+        <div class="detail-value">
+            {% if interview.meeting_link %}
+                <a href="{{ interview.meeting_link }}" target="_blank">Join Meeting</a>
+            {% else %}
+                -
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if prep_data.get('questions') %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Likely Questions</h3>
+    </div>
+    <ol style="padding-left: 1.5rem;">
+        {% for q in prep_data.questions[:10] %}
+        <li style="margin-bottom: 0.5rem;">{{ q }}</li>
+        {% endfor %}
+    </ol>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Questions to Ask Them</h3>
+    </div>
+    <ol style="padding-left: 1.5rem;">
+        {% for q in prep_data.questions_to_ask[:8] %}
+        <li style="margin-bottom: 0.5rem;">{{ q }}</li>
+        {% endfor %}
+    </ol>
+</div>
+{% else %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Interview Prep</h3>
+    </div>
+    <p class="text-muted">Set up your resume to get AI-generated interview questions.</p>
+    <a href="/resume" class="btn btn-primary mt-2">Set Up Resume</a>
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Notes & Feedback</h3>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Rating</label>
+        <select id="ratingSelect" onchange="saveRating(this.value)" class="form-select" style="width: auto;">
+            <option value="0" {% if interview.rating == 0 %}selected{% endif %}>No rating</option>
+            <option value="1" {% if interview.rating == 1 %}selected{% endif %}>⭐</option>
+            <option value="2" {% if interview.rating == 2 %}selected{% endif %}>⭐⭐</option>
+            <option value="3" {% if interview.rating == 3 %}selected{% endif %}>⭐⭐⭐</option>
+            <option value="4" {% if interview.rating == 4 %}selected{% endif %}>⭐⭐⭐⭐</option>
+            <option value="5" {% if interview.rating == 5 %}selected{% endif %}>⭐⭐⭐⭐⭐</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Questions Asked</label>
+        <textarea id="questionsInput" class="form-textarea" rows="3" 
+                  placeholder="What questions did they ask?">{{ interview.questions_asked|join('\n') }}</textarea>
+    </div>
+    <div class="form-group">
+        <label class="form-label">Feedback</label>
+        <textarea id="feedbackInput" class="form-textarea" rows="3" 
+                  placeholder="How did it go?">{{ interview.feedback }}</textarea>
+    </div>
+    <button onclick="saveInterviewNotes()" class="btn btn-primary">Save Notes</button>
+</div>
+
+{% if interview.follow_up_items %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Follow-up Items</h3>
+    </div>
+    <ul style="padding-left: 1.5rem;">
+        {% for item in interview.follow_up_items %}
+        <li>{{ item }}</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const interviewId = '{{ interview.id }}';
+
+async function updateStatus(status) {
+    await fetch(`/api/interview/${interviewId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+    });
+}
+
+async function saveRating(rating) {
+    await fetch(`/api/interview/${interviewId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rating: parseInt(rating) })
+    });
+}
+
+async function saveInterviewNotes() {
+    const feedback = document.getElementById('feedbackInput').value;
+    const questions = document.getElementById('questionsInput').value.split('\n').filter(q => q.trim());
+    
+    await fetch(`/api/interview/${interviewId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+            feedback,
+            questions_asked: questions,
+            status: 'completed'
+        })
+    });
+    
+    alert('Notes saved!');
+}
+</script>
+{% endblock %}

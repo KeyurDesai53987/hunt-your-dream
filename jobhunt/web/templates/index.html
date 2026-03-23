@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">Dashboard</h1>
+    <p class="page-subtitle">Track your job search progress</p>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total Applications</div>
+        <div class="stat-value">{{ stats.get('total_applications', 0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Interviews</div>
+        <div class="stat-value">{{ stats.get('upcoming_interviews', 0) }}</div>
+        <div class="stat-change text-muted">Upcoming this week</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Emails Sent</div>
+        <div class="stat-value">{{ stats.get('total_emails_sent', 0) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Contacts</div>
+        <div class="stat-value">{{ stats.get('total_contacts', 0) }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Application Status</h3>
+            <a href="/applications" class="btn btn-sm btn-secondary">View All</a>
+        </div>
+        <div class="mb-2">
+            {% for status, count in stats.get('applications_by_status', {}).items() %}
+            <div class="flex-between mb-1">
+                <span>{{ status|title }}</span>
+                <span class="badge badge-{{ status }}">{{ count }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Upcoming Interviews</h3>
+            <a href="/interviews" class="btn btn-sm btn-secondary">View All</a>
+        </div>
+        {% if upcoming_interviews %}
+            {% for interview in upcoming_interviews[:5] %}
+            {% set app = None %}
+            {% for a in recent_apps %}
+                {% if a.id == interview.application_id %}
+                    {% set app = a %}
+                {% endif %}
+            {% endfor %}
+            <div class="list-item">
+                <div class="list-item-content">
+                    <div class="list-item-title">{{ interview.interview_type.value.replace('_', ' ')|title }}</div>
+                    <div class="list-item-meta">
+                        {{ interview.scheduled_at.strftime('%b %d, %I:%M %p') }}
+                    </div>
+                </div>
+                <a href="/interview/{{ interview.id }}" class="btn btn-sm btn-primary">Prep</a>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <p>No upcoming interviews</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Applications</h3>
+        <a href="/applications" class="btn btn-sm btn-secondary">View All</a>
+    </div>
+    {% if recent_apps %}
+    <table>
+        <thead>
+            <tr>
+                <th>Position</th>
+                <th>Company</th>
+                <th>Status</th>
+                <th>Applied</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for app in recent_apps %}
+            <tr class="clickable-row" onclick="window.location='/application/{{ app.id }}'">
+                <td>{{ app.job.title }}</td>
+                <td>{{ app.job.company }}</td>
+                <td><span class="badge badge-{{ app.status.value }}">{{ app.status.value|title }}</span></td>
+                <td class="text-muted">
+                    {% if app.applied_at %}
+                        {{ app.applied_at.strftime('%b %d') }}
+                    {% else %}
+                        Not applied
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/application/{{ app.id }}" class="btn btn-sm btn-secondary">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No applications yet. Start by searching for jobs!</p>
+        <a href="/jobs" class="btn btn-primary mt-2">Search Jobs</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

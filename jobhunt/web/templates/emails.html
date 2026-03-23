@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Emails - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h1 class="page-title">Emails</h1>
+        <p class="page-subtitle">Track your outreach</p>
+    </div>
+</div>
+
+<div class="card">
+    {% if emails %}
+    <table>
+        <thead>
+            <tr>
+                <th>Subject</th>
+                <th>To</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Date</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for email in emails %}
+            <tr class="clickable-row" onclick="window.location='/email/{{ email.id }}'">
+                <td><strong>{{ email.subject }}</strong></td>
+                <td>{{ email.recipient_email }}</td>
+                <td><span class="badge badge-saved">{{ email.email_type.value.replace('_', ' ')|title }}</span></td>
+                <td><span class="badge badge-{{ email.status.value }}">{{ email.status.value|title }}</span></td>
+                <td class="text-muted">
+                    {% if email.sent_at %}
+                        {{ email.sent_at.strftime('%b %d, %Y') }}
+                    {% else %}
+                        {{ email.created_at.strftime('%b %d, %Y') }}
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="/email/{{ email.id }}" class="btn btn-sm btn-secondary">View</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <p>No emails yet</p>
+        <p class="text-sm text-muted">Generate cold outreach, follow-up, and thank you emails</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

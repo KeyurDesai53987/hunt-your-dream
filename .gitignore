@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.pytest/
+.env
+.env.local
+*.log
+.DS_Store
+node_modules/
+*.db
+*.sqlite

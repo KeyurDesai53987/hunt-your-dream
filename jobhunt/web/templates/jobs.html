@@ -1,0 +1,391 @@
+{% extends "base.html" %}
+{% block title %}Jobs - Job Hunt{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h1 class="page-title">Jobs</h1>
+        <p class="page-subtitle">Saved job listings</p>
+    </div>
+    <div>
+        <button class="btn btn-secondary" onclick="openLinkedInModal()" id="linkedinBtn">LinkedIn</button>
+        <button class="btn btn-primary" onclick="openScrapeModal()">+ Add Job</button>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header">
+        <h3 class="card-title">Search Jobs</h3>
+    </div>
+    <form id="searchForm" class="search-form">
+        <div class="search-row">
+            <div class="form-group" style="flex: 2; margin-bottom: 0;">
+                <input type="text" class="form-input" name="query" placeholder="Job title or keywords (e.g., Software Engineer)" required>
+            </div>
+            <div class="form-group" style="flex: 1; margin-bottom: 0;">
+                <input type="text" class="form-input" name="location" placeholder="Location (e.g., Remote, New York)" value="Remote">
+            </div>
+            <button type="submit" class="btn btn-primary">Search</button>
+        </div>
+    </form>
+    <div id="searchResults" class="search-results"></div>
+</div>
+
+{% if jobs %}
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Position</th>
+                <th>Company</th>
+                <th>Location</th>
+                <th>Source</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for job in jobs %}
+            <tr>
+                <td><strong>{{ job.title }}</strong></td>
+                <td>{{ job.company }}</td>
+                <td class="text-muted">{{ job.location or '-' }}</td>
+                <td><span class="badge badge-saved">{{ job.source.value }}</span></td>
+                <td>
+                    <div class="list-item-actions">
+                        <a href="{{ job.url }}" target="_blank" class="btn btn-sm btn-secondary">View</a>
+                        <button class="btn btn-sm btn-primary" onclick="quickApply('{{ job.url }}')">Apply</button>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="card">
+    <div class="empty-state">
+        <p>No jobs saved yet</p>
+        <p class="text-sm text-muted">Add jobs by scraping from LinkedIn, Indeed, or entering URLs manually</p>
+        <button class="btn btn-primary mt-2" onclick="openScrapeModal()">Add First Job</button>
+    </div>
+</div>
+{% endif %}
+
+<div class="modal" id="scrapeModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">Add Job</h3>
+            <button class="modal-close" onclick="closeModal('scrapeModal')">&times;</button>
+        </div>
+        <form id="scrapeForm">
+            <div class="form-group">
+                <label class="form-label">Job URL</label>
+                <input type="url" class="form-input" name="url" placeholder="https://linkedin.com/jobs/view/..." required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Or enter manually:</label>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label class="form-label">Title</label>
+                    <input type="text" class="form-input" name="title" placeholder="Software Engineer">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Company</label>
+                    <input type="text" class="form-input" name="company" placeholder="Company Name">
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label class="form-label">Location</label>
+                    <input type="text" class="form-input" name="location" placeholder="Remote / New York">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Source</label>
+                    <select class="form-select" name="source">
+                        <option value="linkedin">LinkedIn</option>
+                        <option value="indeed">Indeed</option>
+                        <option value="glassdoor">Glassdoor</option>
+                        <option value="direct">Direct</option>
+                        <option value="referral">Referral</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">URL</label>
+                <input type="url" class="form-input" name="url_manual" placeholder="https://...">
+            </div>
+            <div class="flex-between mt-3">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('scrapeModal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Job</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal" id="linkedinModal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 class="modal-title">LinkedIn</h3>
+            <button class="modal-close" onclick="closeModal('linkedinModal')">&times;</button>
+        </div>
+        <div id="linkedinContent">
+            <div id="linkedinLoggedOut">
+                <p class="text-muted mb-3">Connect your LinkedIn account to search jobs and apply directly.</p>
+                <form id="linkedinLoginForm">
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-input" name="email" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-input" name="password" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Connect LinkedIn</button>
+                </form>
+            </div>
+            <div id="linkedinLoggedIn" style="display: none;">
+                <p class="text-success mb-3">Connected to LinkedIn</p>
+                <form id="linkedinSearchForm">
+                    <div class="form-group">
+                        <label class="form-label">Job Search</label>
+                        <input type="text" class="form-input" name="query" placeholder="Software Engineer" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Location</label>
+                        <input type="text" class="form-input" name="location" placeholder="Remote" value="Remote">
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%;">Search Jobs</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openScrapeModal() {
+    document.getElementById('scrapeModal').classList.add('active');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+
+function quickApply(jobUrl) {
+    const url = prompt('Enter the application URL:', jobUrl);
+    if (!url) return;
+    
+    if (!confirm('This will open a browser to fill the form. Please review and submit manually. Continue?')) {
+        return;
+    }
+    
+    fetch('/api/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url })
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.fields_filled > 0) {
+            alert(d.message);
+        } else if (d.install) {
+            alert('Playwright not installed: ' + d.install);
+        } else {
+            alert(d.error || d.message);
+        }
+    })
+    .catch(err => alert('Error: ' + err.message));
+}
+
+function tailorJob(jobId) {
+    fetch('/api/job/' + jobId + '/tailor', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+            if (d.success) {
+                alert('Resume tailored! Check CLI for output.');
+            }
+        });
+}
+
+document.getElementById('scrapeForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const data = Object.fromEntries(formData);
+    
+    fetch('/api/job', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.success) {
+            closeModal('scrapeModal');
+            location.reload();
+        }
+    });
+});
+
+document.getElementById('searchForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const query = formData.get('query');
+    const location = formData.get('location');
+    
+    const resultsDiv = document.getElementById('searchResults');
+    resultsDiv.innerHTML = '<div class="loading-text">Searching...</div>';
+    
+    try {
+        const res = await fetch('/api/jobs/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, location, limit: 15 })
+        });
+        
+        const data = await res.json();
+        
+        if (data.success && data.jobs.length > 0) {
+            resultsDiv.innerHTML = `
+                <div class="search-results-header">
+                    Found ${data.jobs.length} jobs
+                    <button class="btn btn-sm btn-secondary" onclick="this.parentElement.parentElement.remove()">Clear</button>
+                </div>
+                <div class="search-results-list">
+                    ${data.jobs.map(job => `
+                        <div class="search-result-item">
+                            <div class="search-result-info">
+                                <div class="search-result-title">${job.title}</div>
+                                <div class="search-result-company">${job.company}</div>
+                                <div class="search-result-location">${job.location}</div>
+                            </div>
+                            <div class="search-result-actions">
+                                <a href="${job.url}" target="_blank" class="btn btn-sm btn-secondary">View</a>
+                                <button class="btn btn-sm btn-primary" onclick="saveJob('${job.id}', '${job.title.replace(/'/g, "\\'")}', '${job.company.replace(/'/g, "\\'")}', '${job.location.replace(/'/g, "\\'")}', '${job.source}')">Save</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            resultsDiv.innerHTML = '<div class="no-results">No jobs found. Try different keywords.</div>';
+        }
+    } catch (err) {
+        resultsDiv.innerHTML = '<div class="error-text">Error searching jobs: ' + err.message + '</div>';
+    }
+});
+
+async function saveJob(id, title, company, location, source) {
+    await fetch('/api/job', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, title, company, location, source })
+    });
+    alert('Job saved!');
+    location.reload();
+}
+
+async function openLinkedInModal() {
+    document.getElementById('linkedinModal').classList.add('active');
+    checkLinkedInStatus();
+}
+
+async function checkLinkedInStatus() {
+    try {
+        const res = await fetch('/api/linkedin/status');
+        const data = await res.json();
+        if (data.logged_in) {
+            document.getElementById('linkedinLoggedOut').style.display = 'none';
+            document.getElementById('linkedinLoggedIn').style.display = 'block';
+        } else {
+            document.getElementById('linkedinLoggedOut').style.display = 'block';
+            document.getElementById('linkedinLoggedIn').style.display = 'none';
+        }
+    } catch (err) {
+        console.error(err);
+    }
+}
+
+document.getElementById('linkedinLoginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    
+    const btn = e.target.querySelector('button');
+    btn.textContent = 'Connecting...';
+    btn.disabled = true;
+    
+    try {
+        const res = await fetch('/api/linkedin/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: formData.get('email'),
+                password: formData.get('password')
+            })
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            checkLinkedInStatus();
+        } else {
+            alert(data.error || 'Login failed');
+        }
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+    
+    btn.textContent = 'Connect LinkedIn';
+    btn.disabled = false;
+});
+
+document.getElementById('linkedinSearchForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const query = formData.get('query');
+    const location = formData.get('location');
+    
+    const resultsDiv = document.getElementById('searchResults');
+    resultsDiv.innerHTML = '<div class="loading-text">Searching LinkedIn...</div>';
+    closeModal('linkedinModal');
+    
+    try {
+        const res = await fetch('/api/linkedin/search', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query, location, limit: 15 })
+        });
+        
+        const data = await res.json();
+        
+        if (data.success && data.jobs.length > 0) {
+            resultsDiv.innerHTML = `
+                <div class="search-results-header">
+                    Found ${data.jobs.length} jobs from LinkedIn
+                    <button class="btn btn-sm btn-secondary" onclick="this.parentElement.parentElement.remove()">Clear</button>
+                </div>
+                <div class="search-results-list">
+                    ${data.jobs.map(job => `
+                        <div class="search-result-item">
+                            <div class="search-result-info">
+                                <div class="search-result-title">${job.title}</div>
+                                <div class="search-result-company">${job.company}</div>
+                                <div class="search-result-location">${job.location}</div>
+                            </div>
+                            <div class="search-result-actions">
+                                <a href="${job.url}" target="_blank" class="btn btn-sm btn-secondary">View</a>
+                                <button class="btn btn-sm btn-primary" onclick="saveJob('${job.id}', '${job.title.replace(/'/g, "\\'")}', '${job.company.replace(/'/g, "\\'")}', '${job.location.replace(/'/g, "\\'")}', 'linkedin')">Save</button>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        } else {
+            resultsDiv.innerHTML = '<div class="no-results">' + (data.error || 'No jobs found') + '</div>';
+        }
+    } catch (err) {
+        resultsDiv.innerHTML = '<div class="error-text">Error: ' + err.message + '</div>';
+    }
+});
+</script>
+{% endblock %}
